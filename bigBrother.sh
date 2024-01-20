@@ -124,7 +124,7 @@ for curr_item in "${CURRENT_FOLDER_ITEMS[@]}"; do
 
   # if we found the folder
   if [ "$FOUND" = false ]; then
-    echo >&2 "Folder created: ${curr_item::-1}"
+    echo "Folder added: ${curr_item::-1}"
   fi
 done
 
@@ -170,7 +170,7 @@ for curr_item in "${CURRENT_FILE_ITEMS[@]}"; do
 
   #
   if [ "$FOUND" = 'false' ]; then
-    echo >&2 "File created: ${curr_item}"
+    echo "File added: ${curr_item}"
   fi
 done
 
