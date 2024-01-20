@@ -1,4 +1,4 @@
-#!/opt/homebrew/bin/bash
+#!/bin/bash
 
 # the track folder config file
 TRACK_FILE_PATH="$(pwd)/.track"
