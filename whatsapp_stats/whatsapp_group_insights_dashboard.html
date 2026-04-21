@@ -1,0 +1,625 @@
+<h2 class="sr-only">WhatsApp Group Insights dashboard mockup: landing upload screen followed by a full analytics dashboard with KPIs, heatmap, leaderboard, word cloud, hourly activity, emoji stats, media stats, conversation starters, and streaks.</h2>
+
+<style>
+  .wa-shell { font-family: var(--font-sans); color: var(--color-text-primary); display: flex; flex-direction: column; gap: 1.5rem; }
+  .wa-frame { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; }
+  .wa-frame-label { font-size: 12px; color: var(--color-text-tertiary); letter-spacing: 0.04em; text-transform: none; margin: 0 0 8px 4px; }
+  .wa-topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 0.5px solid var(--color-border-tertiary); background: var(--color-background-primary); }
+  .wa-brand { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; }
+  .wa-logo { width: 22px; height: 22px; border-radius: 6px; background: #25D366; display: flex; align-items: center; justify-content: center; }
+  .wa-logo svg { width: 12px; height: 12px; }
+  .wa-nav { display: flex; gap: 6px; align-items: center; }
+  .wa-chip { font-size: 12px; color: var(--color-text-secondary); padding: 5px 10px; border: 0.5px solid var(--color-border-tertiary); border-radius: 999px; background: var(--color-background-primary); }
+  .wa-chip.on { background: var(--color-background-secondary); color: var(--color-text-primary); }
+  .wa-toggle { width: 34px; height: 18px; border-radius: 999px; background: var(--color-background-secondary); position: relative; border: 0.5px solid var(--color-border-tertiary); }
+  .wa-toggle::after { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--color-text-primary); top: 2px; left: 18px; opacity: 0.85; }
+
+  /* Landing */
+  .wa-landing { padding: 44px 32px 40px; text-align: center; background: var(--color-background-primary); }
+  .wa-eyebrow { font-size: 12px; color: var(--color-text-tertiary); letter-spacing: 0.06em; margin: 0 0 14px; }
+  .wa-title { font-size: 28px; font-weight: 500; margin: 0 0 10px; letter-spacing: -0.01em; }
+  .wa-title .wa-wave { display: inline-block; }
+  .wa-sub { font-size: 14px; color: var(--color-text-secondary); max-width: 440px; margin: 0 auto 24px; line-height: 1.6; }
+  .wa-drop { max-width: 460px; margin: 0 auto; border: 1px dashed var(--color-border-secondary); border-radius: var(--border-radius-lg); padding: 28px 20px; background: var(--color-background-secondary); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .wa-drop-icon { width: 38px; height: 38px; border-radius: 10px; background: rgba(37, 211, 102, 0.12); color: #1a8a47; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; }
+  .wa-drop-title { font-size: 14px; font-weight: 500; margin: 0; }
+  .wa-drop-hint { font-size: 12px; color: var(--color-text-tertiary); margin: 0; }
+  .wa-btn-primary { background: #25D366; color: #06331a; border: none; border-radius: var(--border-radius-md); padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .wa-privacy { display: inline-flex; align-items: center; gap: 6px; margin-top: 20px; font-size: 12px; color: var(--color-text-tertiary); padding: 5px 12px; border-radius: 999px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-tertiary); }
+  .wa-privacy-dot { width: 6px; height: 6px; border-radius: 50%; background: #25D366; }
+
+  /* Divider */
+  .wa-divider { display: flex; align-items: center; gap: 10px; color: var(--color-text-tertiary); font-size: 11px; letter-spacing: 0.08em; }
+  .wa-divider::before, .wa-divider::after { content: ''; flex: 1; height: 0.5px; background: var(--color-border-tertiary); }
+
+  /* Dashboard filters */
+  .wa-filters { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 0.5px solid var(--color-border-tertiary); background: var(--color-background-secondary); flex-wrap: wrap; gap: 8px; }
+  .wa-filters-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .wa-group-name { font-size: 13px; font-weight: 500; margin-right: 6px; }
+  .wa-filter-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 5px 10px; border: 0.5px solid var(--color-border-tertiary); border-radius: 8px; background: var(--color-background-primary); color: var(--color-text-secondary); }
+  .wa-filter-pill strong { color: var(--color-text-primary); font-weight: 500; }
+  .wa-avatars { display: inline-flex; }
+  .wa-avatars .wa-av { margin-left: -6px; border: 1.5px solid var(--color-background-primary); }
+  .wa-av { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 500; }
+
+  /* Sections */
+  .wa-body { padding: 20px; display: flex; flex-direction: column; gap: 18px; background: var(--color-background-primary); }
+  .wa-section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+  .wa-section-title { font-size: 14px; font-weight: 500; margin: 0; }
+  .wa-section-sub { font-size: 12px; color: var(--color-text-tertiary); margin: 0; }
+  .wa-export { font-size: 11px; color: var(--color-text-secondary); padding: 3px 8px; border: 0.5px solid var(--color-border-tertiary); border-radius: 6px; background: var(--color-background-primary); display: inline-flex; align-items: center; gap: 4px; }
+
+  /* KPI */
+  .wa-kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .wa-kpi { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 14px 16px; }
+  .wa-kpi-label { font-size: 12px; color: var(--color-text-secondary); margin: 0 0 6px; }
+  .wa-kpi-value { font-size: 22px; font-weight: 500; margin: 0; letter-spacing: -0.01em; }
+  .wa-kpi-delta { font-size: 11px; color: var(--color-text-tertiary); margin: 4px 0 0; }
+  .wa-kpi-delta.up { color: #1a8a47; }
+
+  .wa-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 16px 18px; }
+
+  /* Heatmap */
+  .wa-heat-wrap { overflow-x: auto; }
+  .wa-heat-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--color-text-tertiary); }
+  .wa-heat-legend-cell { width: 10px; height: 10px; border-radius: 2px; }
+
+  /* Grid 2-col */
+  .wa-grid-2 { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; }
+  .wa-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .wa-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+  /* Leaderboard */
+  .wa-leader-row { display: grid; grid-template-columns: 20px 32px 1fr auto 90px; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 0.5px solid var(--color-border-tertiary); }
+  .wa-leader-row:last-child { border-bottom: none; }
+  .wa-leader-rank { font-size: 12px; color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+  .wa-leader-av { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; }
+  .wa-leader-name { font-size: 13px; font-weight: 500; }
+  .wa-leader-meta { font-size: 11px; color: var(--color-text-tertiary); }
+  .wa-leader-count { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--color-text-primary); text-align: right; }
+
+  /* Word cloud cell */
+  .wa-cloud { position: relative; height: 260px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); overflow: hidden; }
+  .wa-cloud-word { position: absolute; font-weight: 500; letter-spacing: -0.01em; }
+  .wa-cloud-tooltip { position: absolute; top: 12px; right: 12px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: 6px; padding: 6px 10px; font-size: 11px; display: flex; align-items: center; gap: 6px; }
+  .wa-cloud-tip-dot { width: 6px; height: 6px; border-radius: 50%; background: #25D366; }
+  .wa-cloud-toggle { display: flex; gap: 6px; align-items: center; }
+
+  /* Hour chart */
+  .wa-hour-wrap { display: flex; align-items: flex-end; gap: 3px; height: 140px; padding: 6px 0 0; }
+  .wa-hour-bar { flex: 1; background: var(--color-background-secondary); border-radius: 3px 3px 0 0; position: relative; }
+  .wa-hour-bar.peak { background: #25D366; }
+  .wa-hour-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--color-text-tertiary); margin-top: 6px; padding: 0 2px; }
+
+  /* Emoji list */
+  .wa-emoji-row { display: grid; grid-template-columns: 20px 32px 1fr auto; align-items: center; gap: 10px; padding: 6px 2px; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 13px; }
+  .wa-emoji-row:last-child { border-bottom: none; }
+  .wa-emoji-big { font-size: 20px; text-align: center; }
+  .wa-emoji-top-user { font-size: 11px; color: var(--color-text-tertiary); }
+  .wa-emoji-count { font-variant-numeric: tabular-nums; }
+
+  /* Media cards */
+  .wa-media-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .wa-media-icon { width: 24px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+  .wa-media-label { font-size: 11px; color: var(--color-text-secondary); margin: 0; }
+  .wa-media-val { font-size: 18px; font-weight: 500; margin: 0; font-variant-numeric: tabular-nums; }
+  .wa-media-sub { font-size: 11px; color: var(--color-text-tertiary); margin: 0; }
+
+  /* Starter list */
+  .wa-starter-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 2px; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 13px; }
+  .wa-starter-row:last-child { border-bottom: none; }
+  .wa-starter-left { display: flex; align-items: center; gap: 10px; }
+  .wa-bar-track { width: 110px; height: 5px; background: var(--color-background-secondary); border-radius: 3px; overflow: hidden; }
+  .wa-bar-fill { height: 100%; background: #25D366; border-radius: 3px; }
+
+  /* Streak cards */
+  .wa-streak-card { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .wa-streak-label { font-size: 11px; color: var(--color-text-secondary); letter-spacing: 0.04em; margin: 0; }
+  .wa-streak-val { font-size: 26px; font-weight: 500; margin: 0; letter-spacing: -0.01em; }
+  .wa-streak-range { font-size: 12px; color: var(--color-text-tertiary); margin: 0; }
+  .wa-streak-mini { display: flex; gap: 2px; margin-top: 6px; }
+  .wa-streak-mini span { width: 5px; height: 16px; border-radius: 1px; background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); }
+  .wa-streak-mini span.on { background: #25D366; border-color: #25D366; }
+
+  /* Sparkline */
+  .wa-spark { width: 90px; height: 22px; }
+
+  /* Avatar palette */
+  .av-p { background: rgba(127, 119, 221, 0.15); color: #3c3489; }
+  .av-t { background: rgba(29, 158, 117, 0.15); color: #0f6e56; }
+  .av-c { background: rgba(216, 90, 48, 0.15); color: #993c1d; }
+  .av-pk { background: rgba(212, 83, 126, 0.15); color: #72243e; }
+  .av-b { background: rgba(55, 138, 221, 0.15); color: #0c447c; }
+  .av-a { background: rgba(239, 159, 39, 0.15); color: #633806; }
+  .av-g { background: rgba(99, 153, 34, 0.15); color: #27500a; }
+  .av-gr { background: rgba(136, 135, 128, 0.18); color: #2c2c2a; }
+</style>
+
+<div class="wa-shell">
+
+  <!-- LANDING -->
+  <div>
+    <p class="wa-frame-label">01 · landing screen</p>
+    <div class="wa-frame">
+      <div class="wa-topbar">
+        <div class="wa-brand">
+          <span class="wa-logo">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12c0 1.77.46 3.43 1.27 4.88L2 22l5.25-1.37A9.96 9.96 0 0 0 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2Z" fill="#fff"/></svg>
+          </span>
+          WhatsApp Group Insights
+        </div>
+        <div class="wa-nav">
+          <span class="wa-chip">About</span>
+          <span class="wa-chip">GitHub</span>
+          <span class="wa-toggle" title="Theme toggle"></span>
+        </div>
+      </div>
+
+      <div class="wa-landing">
+        <p class="wa-eyebrow">A weekend project · open source</p>
+        <h1 class="wa-title">See what your group chat <span class="wa-wave">really</span> looks like</h1>
+        <p class="wa-sub">Drop in an exported WhatsApp chat and get a breakdown of who talks, when, about what, and which emojis are doing the most work. No account, no upload — it all runs in your browser session.</p>
+
+        <div class="wa-drop">
+          <div class="wa-drop-icon">↑</div>
+          <p class="wa-drop-title">Drop your <code style="font-family: var(--font-mono); font-size: 12px;">_chat.txt</code> here</p>
+          <p class="wa-drop-hint">or click to browse · up to 50 MB</p>
+          <button class="wa-btn-primary">Choose file</button>
+        </div>
+
+        <div class="wa-privacy">
+          <span class="wa-privacy-dot"></span>
+          Everything runs locally. Your chat never leaves this tab.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div>
+    <p class="wa-frame-label">02 · main dashboard (after upload)</p>
+    <div class="wa-frame">
+
+      <!-- top bar -->
+      <div class="wa-topbar">
+        <div class="wa-brand">
+          <span class="wa-logo">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12c0 1.77.46 3.43 1.27 4.88L2 22l5.25-1.37A9.96 9.96 0 0 0 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2Z" fill="#fff"/></svg>
+          </span>
+          Group Insights
+        </div>
+        <div class="wa-nav">
+          <span class="wa-chip">↑ Re-upload</span>
+          <span class="wa-chip">Share</span>
+          <span class="wa-toggle"></span>
+        </div>
+      </div>
+
+      <!-- filter bar -->
+      <div class="wa-filters">
+        <div class="wa-filters-left">
+          <span class="wa-group-name">Weekend Hikers 🏔️</span>
+          <span class="wa-filter-pill">Range · <strong>Jan 2024 – Apr 2026</strong> ▾</span>
+          <span class="wa-filter-pill">
+            Members · <strong>8 of 12</strong>
+            <span class="wa-avatars">
+              <span class="wa-av av-p">MR</span>
+              <span class="wa-av av-t">JL</span>
+              <span class="wa-av av-c">SK</span>
+              <span class="wa-av av-pk">+5</span>
+            </span>
+            ▾
+          </span>
+          <span class="wa-filter-pill">Include media · <strong>on</strong></span>
+        </div>
+        <div class="wa-nav">
+          <span class="wa-chip">Reset</span>
+          <span class="wa-chip on">Export report</span>
+        </div>
+      </div>
+
+      <!-- body -->
+      <div class="wa-body">
+
+        <!-- 1. KPI row -->
+        <section>
+          <div class="wa-kpi-row">
+            <div class="wa-kpi">
+              <p class="wa-kpi-label">Total messages</p>
+              <p class="wa-kpi-value">48,291</p>
+              <p class="wa-kpi-delta up">↑ 12% vs prior period</p>
+            </div>
+            <div class="wa-kpi">
+              <p class="wa-kpi-label">Active days</p>
+              <p class="wa-kpi-value">687</p>
+              <p class="wa-kpi-delta">of 842 total · 82%</p>
+            </div>
+            <div class="wa-kpi">
+              <p class="wa-kpi-label">Most active member</p>
+              <p class="wa-kpi-value" style="display:flex; align-items:center; gap:8px;">
+                <span class="wa-leader-av av-t" style="width:24px; height:24px; font-size:10px;">MR</span>
+                Maya R.
+              </p>
+              <p class="wa-kpi-delta">9,142 messages · 19%</p>
+            </div>
+            <div class="wa-kpi">
+              <p class="wa-kpi-label">Total words</p>
+              <p class="wa-kpi-value">312,508</p>
+              <p class="wa-kpi-delta">avg 6.5 per message</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Heatmap -->
+        <section class="wa-card">
+          <div class="wa-section-head">
+            <div>
+              <p class="wa-section-title">Activity over time</p>
+              <p class="wa-section-sub">Messages per day · Jan 2024 → Apr 2026</p>
+            </div>
+            <span class="wa-export">↓ PNG</span>
+          </div>
+          <div class="wa-heat-wrap">
+            <svg viewBox="0 0 640 110" width="100%" height="110" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMinYMid meet">
+              <g font-family="var(--font-sans)" font-size="9" fill="var(--color-text-tertiary)">
+                <text x="0" y="18">Mon</text>
+                <text x="0" y="46">Wed</text>
+                <text x="0" y="74">Fri</text>
+                <text x="0" y="102">Sun</text>
+              </g>
+              <g font-family="var(--font-sans)" font-size="9" fill="var(--color-text-tertiary)">
+                <text x="30" y="8">Jan</text>
+                <text x="90" y="8">Mar</text>
+                <text x="150" y="8">May</text>
+                <text x="210" y="8">Jul</text>
+                <text x="270" y="8">Sep</text>
+                <text x="330" y="8">Nov</text>
+                <text x="390" y="8">Jan '25</text>
+                <text x="460" y="8">May</text>
+                <text x="530" y="8">Sep</text>
+                <text x="590" y="8">Jan '26</text>
+              </g>
+              <g id="heat-cells"></g>
+            </svg>
+          </div>
+          <div style="display:flex; justify-content: space-between; align-items:center; margin-top: 8px;">
+            <p class="wa-section-sub">Peak: <strong style="color: var(--color-text-primary); font-weight: 500;">Sat 14 Jun 2025</strong> · 412 messages</p>
+            <div class="wa-heat-legend">
+              Less
+              <span class="wa-heat-legend-cell" style="background: var(--color-background-secondary);"></span>
+              <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.25);"></span>
+              <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.5);"></span>
+              <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.75);"></span>
+              <span class="wa-heat-legend-cell" style="background: #25D366;"></span>
+              More
+            </div>
+          </div>
+        </section>
+
+        <!-- 3 + 4 row: Leaderboard + Word cloud -->
+        <div class="wa-grid-2">
+          <!-- Leaderboard -->
+          <section class="wa-card">
+            <div class="wa-section-head">
+              <div>
+                <p class="wa-section-title">Member leaderboard</p>
+                <p class="wa-section-sub">Ranked by message count</p>
+              </div>
+              <span class="wa-export">↓ PNG</span>
+            </div>
+            <div id="leader-list"></div>
+          </section>
+
+          <!-- Word cloud -->
+          <section class="wa-card">
+            <div class="wa-section-head">
+              <div>
+                <p class="wa-section-title">Word cloud</p>
+                <p class="wa-section-sub">Most used words across the group</p>
+              </div>
+              <div class="wa-cloud-toggle">
+                <span class="wa-chip on">All</span>
+                <span class="wa-chip">By member ▾</span>
+              </div>
+            </div>
+            <div class="wa-cloud" id="cloud">
+              <div class="wa-cloud-tooltip">
+                <span class="wa-cloud-tip-dot"></span>
+                <span><strong style="font-weight:500;">hike</strong> · used 1,284 times</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 5 + 6 row: Hour chart + Emoji leaderboard -->
+        <div class="wa-grid-2">
+          <!-- Hour of day -->
+          <section class="wa-card">
+            <div class="wa-section-head">
+              <div>
+                <p class="wa-section-title">When the group is active</p>
+                <p class="wa-section-sub">Messages by hour of day · peak at 9 PM</p>
+              </div>
+              <span class="wa-export">↓ PNG</span>
+            </div>
+            <div class="wa-hour-wrap" id="hour-bars"></div>
+            <div class="wa-hour-axis">
+              <span>12a</span><span>4a</span><span>8a</span><span>12p</span><span>4p</span><span>8p</span><span>11p</span>
+            </div>
+          </section>
+
+          <!-- Emoji leaderboard -->
+          <section class="wa-card">
+            <div class="wa-section-head">
+              <div>
+                <p class="wa-section-title">Top emojis</p>
+                <p class="wa-section-sub">With each emoji's power user</p>
+              </div>
+              <span class="wa-export">↓ PNG</span>
+            </div>
+            <div id="emoji-list"></div>
+          </section>
+        </div>
+
+        <!-- 7. Media stats -->
+        <section>
+          <div class="wa-section-head">
+            <div>
+              <p class="wa-section-title" style="padding-left: 2px;">Media & attachments</p>
+              <p class="wa-section-sub" style="padding-left: 2px;">What gets sent that isn't text</p>
+            </div>
+          </div>
+          <div class="wa-grid-4">
+            <div class="wa-media-card">
+              <div class="wa-media-icon" style="background: rgba(55,138,221,0.15); color:#0c447c;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+              </div>
+              <p class="wa-media-label">Images</p>
+              <p class="wa-media-val">2,341</p>
+              <p class="wa-media-sub">↑ Sana shared 38%</p>
+            </div>
+            <div class="wa-media-card">
+              <div class="wa-media-icon" style="background: rgba(127,119,221,0.15); color:#3c3489;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.72"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </div>
+              <p class="wa-media-label">Links</p>
+              <p class="wa-media-val">487</p>
+              <p class="wa-media-sub">mostly youtube.com</p>
+            </div>
+            <div class="wa-media-card">
+              <div class="wa-media-icon" style="background: rgba(29,158,117,0.15); color:#0f6e56;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+              </div>
+              <p class="wa-media-label">Voice notes</p>
+              <p class="wa-media-val">612</p>
+              <p class="wa-media-sub">avg 47 sec</p>
+            </div>
+            <div class="wa-media-card">
+              <div class="wa-media-icon" style="background: rgba(136,135,128,0.18); color:#2c2c2a;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </div>
+              <p class="wa-media-label">Deleted messages</p>
+              <p class="wa-media-val">94</p>
+              <p class="wa-media-sub">we see you, Jamie</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8 + 9 row: Conversation starters + streaks -->
+        <div class="wa-grid-2">
+          <!-- Conversation starters -->
+          <section class="wa-card">
+            <div class="wa-section-head">
+              <div>
+                <p class="wa-section-title">Conversation starters</p>
+                <p class="wa-section-sub">First message of the day, by member</p>
+              </div>
+              <span class="wa-export">↓ PNG</span>
+            </div>
+            <div id="starter-list"></div>
+          </section>
+
+          <!-- Streaks -->
+          <section>
+            <div class="wa-section-head" style="margin: 0 0 8px 2px;">
+              <div>
+                <p class="wa-section-title">Streaks & silences</p>
+                <p class="wa-section-sub">The highs and the quiet stretches</p>
+              </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
+              <div class="wa-streak-card" style="background: rgba(37,211,102,0.1); border: 0.5px solid rgba(37,211,102,0.3);">
+                <p class="wa-streak-label" style="color:#0f6e56;">LONGEST ACTIVE STREAK</p>
+                <p class="wa-streak-val">73 days</p>
+                <p class="wa-streak-range">3 May – 14 Jul 2025 · 4,812 messages</p>
+                <div class="wa-streak-mini">
+                  <span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span>
+                </div>
+              </div>
+              <div class="wa-streak-card">
+                <p class="wa-streak-label">LONGEST SILENCE</p>
+                <p class="wa-streak-val">11 days</p>
+                <p class="wa-streak-range">22 Dec 2024 – 1 Jan 2025 · post-holiday lull</p>
+                <div class="wa-streak-mini">
+                  <span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="on"></span><span class="on"></span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Footer divider -->
+        <div class="wa-divider" style="padding: 8px 0 4px;">END OF REPORT · GENERATED LOCALLY</div>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Heatmap cells — 52 weeks wide × 7 days, weighted by seasonality + weekend bumps
+  (function(){
+    const svg = document.getElementById('heat-cells');
+    if (!svg) return;
+    const weeks = 120, days = 7;
+    const startX = 30, startY = 12, cell = 4.5, gap = 1.5;
+    const bg = 'var(--color-background-secondary)';
+    const stops = ['var(--color-background-secondary)', 'rgba(37,211,102,0.25)', 'rgba(37,211,102,0.5)', 'rgba(37,211,102,0.75)', '#25D366'];
+    // pseudo-random with seasonality
+    function rng(i){ const x = Math.sin(i*12.9898)*43758.5453; return x - Math.floor(x); }
+    let out = '';
+    for (let w = 0; w < weeks; w++){
+      for (let d = 0; d < days; d++){
+        const x = startX + w*(cell+gap);
+        const y = startY + d*(cell+gap);
+        // seasonal bump around summer weeks + weekend bump
+        const season = 0.4 + 0.5*Math.abs(Math.sin((w/weeks)*Math.PI*2.2));
+        const weekend = (d===5 || d===6) ? 0.25 : 0;
+        const r = rng(w*7+d);
+        const v = Math.min(1, season*r + weekend);
+        let idx = 0;
+        if (v > 0.15) idx = 1;
+        if (v > 0.35) idx = 2;
+        if (v > 0.55) idx = 3;
+        if (v > 0.75) idx = 4;
+        // sparse empty cells
+        if (r < 0.12 && weekend===0) idx = 0;
+        out += `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="1" fill="${stops[idx]}" />`;
+      }
+    }
+    svg.innerHTML = out;
+  })();
+
+  // Leaderboard
+  (function(){
+    const data = [
+      { rank: 1, initials: 'MR', name: 'Maya Rodriguez', meta: 'peak: Jun 2025', count: 9142, color: 'av-t', spark: [3,5,8,6,9,11,14,12,16,18,15,19] },
+      { rank: 2, initials: 'JL', name: 'Jamie Lin', meta: 'peak: Mar 2025', count: 7831, color: 'av-p', spark: [2,4,6,9,12,10,14,11,9,13,15,12] },
+      { rank: 3, initials: 'SK', name: 'Sana Khan', meta: 'peak: Aug 2025', count: 6204, color: 'av-c', spark: [1,3,4,5,7,9,10,13,16,14,11,9] },
+      { rank: 4, initials: 'DP', name: 'Daniel Park', meta: 'peak: Nov 2024', count: 5417, color: 'av-b', spark: [4,7,9,12,10,8,7,6,5,7,8,6] },
+      { rank: 5, initials: 'EC', name: 'Elena Costa', meta: 'peak: Feb 2026', count: 4880, color: 'av-pk', spark: [2,3,3,4,5,7,9,11,13,15,17,19] },
+      { rank: 6, initials: 'AO', name: 'Ade Olatunji', meta: 'steady', count: 3921, color: 'av-a', spark: [6,7,6,8,7,9,8,10,9,8,7,9] },
+      { rank: 7, initials: 'RS', name: 'Riya Sharma', meta: 'weekend peaks', count: 3204, color: 'av-g', spark: [3,4,2,5,3,6,4,7,5,8,6,9] },
+      { rank: 8, initials: 'TM', name: 'Tom Mercer', meta: 'lurker era', count: 1840, color: 'av-gr', spark: [8,6,5,4,3,3,2,2,3,2,2,1] }
+    ];
+    function sparkPath(vals){
+      const w = 88, h = 20, pad = 1;
+      const max = Math.max(...vals), min = Math.min(...vals);
+      const range = Math.max(1, max-min);
+      return vals.map((v,i)=>{
+        const x = pad + (i/(vals.length-1))*(w-2*pad);
+        const y = h-pad - ((v-min)/range)*(h-2*pad);
+        return (i===0?'M':'L') + x.toFixed(1) + ' ' + y.toFixed(1);
+      }).join(' ');
+    }
+    const el = document.getElementById('leader-list');
+    if (!el) return;
+    el.innerHTML = data.map(d => `
+      <div class="wa-leader-row">
+        <span class="wa-leader-rank">${d.rank}</span>
+        <span class="wa-leader-av ${d.color}">${d.initials}</span>
+        <div>
+          <div class="wa-leader-name">${d.name}</div>
+          <div class="wa-leader-meta">${d.meta}</div>
+        </div>
+        <svg class="wa-spark" viewBox="0 0 90 22"><path d="${sparkPath(d.spark)}" fill="none" stroke="#25D366" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        <span class="wa-leader-count">${d.count.toLocaleString()}</span>
+      </div>
+    `).join('');
+  })();
+
+  // Word cloud — absolutely positioned words with sizes
+  (function(){
+    const cloud = document.getElementById('cloud');
+    if (!cloud) return;
+    const words = [
+      { t: 'hike', x: 38, y: 42, s: 42, w: 500, c: 'var(--color-text-primary)' },
+      { t: 'weekend', x: 8, y: 18, s: 24, w: 500, c: 'var(--color-text-secondary)' },
+      { t: 'trail', x: 72, y: 22, s: 22, w: 500, c: '#25D366' },
+      { t: 'coffee', x: 10, y: 65, s: 26, w: 500, c: 'var(--color-text-secondary)' },
+      { t: 'sunrise', x: 58, y: 68, s: 20, w: 500, c: 'var(--color-text-primary)' },
+      { t: 'tent', x: 76, y: 50, s: 18, w: 400, c: 'var(--color-text-secondary)' },
+      { t: 'photos', x: 38, y: 78, s: 17, w: 400, c: 'var(--color-text-tertiary)' },
+      { t: 'meetup', x: 4, y: 84, s: 16, w: 400, c: 'var(--color-text-secondary)' },
+      { t: 'rain', x: 62, y: 10, s: 14, w: 400, c: 'var(--color-text-tertiary)' },
+      { t: 'snacks', x: 80, y: 80, s: 15, w: 400, c: 'var(--color-text-tertiary)' },
+      { t: 'boots', x: 25, y: 6, s: 13, w: 400, c: 'var(--color-text-tertiary)' },
+      { t: 'lake', x: 48, y: 22, s: 15, w: 500, c: '#25D366' },
+      { t: 'map', x: 2, y: 50, s: 12, w: 400, c: 'var(--color-text-tertiary)' },
+      { t: 'summit', x: 24, y: 32, s: 16, w: 500, c: 'var(--color-text-primary)' },
+      { t: 'plan', x: 88, y: 4, s: 12, w: 400, c: 'var(--color-text-tertiary)' }
+    ];
+    cloud.insertAdjacentHTML('beforeend', words.map(w =>
+      `<span class="wa-cloud-word" style="left:${w.x}%; top:${w.y}%; font-size:${w.s}px; font-weight:${w.w}; color:${w.c};">${w.t}</span>`
+    ).join(''));
+  })();
+
+  // Hour bars — 24 bars, peak around 9pm
+  (function(){
+    const el = document.getElementById('hour-bars');
+    if (!el) return;
+    const vals = [8,4,2,1,1,2,5,12,22,34,42,48,54,58,52,60,68,74,82,88,95,82,58,32];
+    const max = Math.max(...vals);
+    const peakIdx = vals.indexOf(max);
+    el.innerHTML = vals.map((v,i) => {
+      const h = (v/max)*100;
+      return `<div class="wa-hour-bar ${i===peakIdx?'peak':''}" style="height:${h}%;" title="${i}:00 · ${v*42} msgs"></div>`;
+    }).join('');
+  })();
+
+  // Emoji leaderboard
+  (function(){
+    const data = [
+      { e: '😂', name: 'face with tears of joy', top: 'Jamie L.', color: 'av-p', count: 1847 },
+      { e: '❤️', name: 'red heart', top: 'Elena C.', color: 'av-pk', count: 1203 },
+      { e: '🔥', name: 'fire', top: 'Maya R.', color: 'av-c', count: 892 },
+      { e: '👍', name: 'thumbs up', top: 'Daniel P.', color: 'av-b', count: 744 },
+      { e: '🥾', name: 'hiking boot', top: 'Sana K.', color: 'av-t', count: 612 },
+      { e: '😭', name: 'loudly crying', top: 'Riya S.', color: 'av-g', count: 508 },
+      { e: '🙌', name: 'raising hands', top: 'Ade O.', color: 'av-a', count: 437 },
+      { e: '☕', name: 'hot beverage', top: 'Maya R.', color: 'av-t', count: 389 },
+      { e: '🏔️', name: 'mountain', top: 'Sana K.', color: 'av-t', count: 312 },
+      { e: '💀', name: 'skull', top: 'Jamie L.', color: 'av-p', count: 284 }
+    ];
+    const el = document.getElementById('emoji-list');
+    if (!el) return;
+    el.innerHTML = data.map((d,i) => `
+      <div class="wa-emoji-row">
+        <span class="wa-leader-rank">${i+1}</span>
+        <span class="wa-emoji-big">${d.e}</span>
+        <div>
+          <div style="font-size:12px;">${d.name}</div>
+          <div class="wa-emoji-top-user">mostly used by <span style="color: var(--color-text-secondary);">${d.top}</span></div>
+        </div>
+        <span class="wa-emoji-count">${d.count.toLocaleString()}</span>
+      </div>
+    `).join('');
+  })();
+
+  // Conversation starters
+  (function(){
+    const data = [
+      { initials: 'MR', name: 'Maya Rodriguez', color: 'av-t', count: 218, pct: 100 },
+      { initials: 'SK', name: 'Sana Khan', color: 'av-c', count: 164, pct: 75 },
+      { initials: 'AO', name: 'Ade Olatunji', color: 'av-a', count: 112, pct: 51 },
+      { initials: 'JL', name: 'Jamie Lin', color: 'av-p', count: 89, pct: 41 },
+      { initials: 'EC', name: 'Elena Costa', color: 'av-pk', count: 54, pct: 25 },
+      { initials: 'DP', name: 'Daniel Park', color: 'av-b', count: 31, pct: 14 }
+    ];
+    const el = document.getElementById('starter-list');
+    if (!el) return;
+    el.innerHTML = data.map(d => `
+      <div class="wa-starter-row">
+        <div class="wa-starter-left">
+          <span class="wa-leader-av ${d.color}">${d.initials}</span>
+          <span>${d.name}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="wa-bar-track"><div class="wa-bar-fill" style="width:${d.pct}%;"></div></div>
+          <span class="wa-leader-count" style="min-width: 36px;">${d.count}</span>
+        </div>
+      </div>
+    `).join('');
+  })();
+</script>

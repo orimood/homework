@@ -1,0 +1,848 @@
+{% extends "base.html" %}
+
+{% block title %}{{ group_name }} — Insights{% endblock %}
+{% block brand %}Group Insights{% endblock %}
+
+{% block nav %}
+  <a href="{{ url_for('index') }}" class="wa-chip">&uarr; Re-upload</a>
+  <span class="wa-chip on" id="download-page" style="cursor:pointer;">&darr; Download PNG</span>
+{% endblock %}
+
+{% block content %}
+<!-- Filter bar -->
+<div class="wa-filters">
+  <div class="wa-filters-left">
+    <span class="wa-group-name">{{ group_name }}</span>
+
+    <!-- Range dropdown -->
+    <span class="wa-filter-pill" id="range-pill" onclick="toggleDropdown('range-dropdown')">
+      Range &middot; <strong>{{ date_range_start }} &ndash; {{ date_range_end }}</strong>
+      <span class="wa-caret">&#9662;</span>
+      <div class="wa-dropdown" id="range-dropdown" onclick="event.stopPropagation()">
+        <div class="wa-dropdown-label">DATE RANGE</div>
+        <div class="wa-dropdown-item" style="flex-direction:column; align-items:flex-start; gap:6px; padding:8px 14px;">
+          <label style="font-size:11px; color:var(--color-text-tertiary);">From</label>
+          <input type="month" id="range-from" value="{{ date_range_from_val }}"
+                 style="background:var(--color-background-secondary); color:var(--color-text-primary); border:0.5px solid var(--color-border-tertiary); border-radius:6px; padding:4px 8px; font-size:12px; font-family:var(--font-sans); width:100%;">
+          <label style="font-size:11px; color:var(--color-text-tertiary);">To</label>
+          <input type="month" id="range-to" value="{{ date_range_to_val }}"
+                 style="background:var(--color-background-secondary); color:var(--color-text-primary); border:0.5px solid var(--color-border-tertiary); border-radius:6px; padding:4px 8px; font-size:12px; font-family:var(--font-sans); width:100%;">
+        </div>
+      </div>
+    </span>
+
+    <!-- Members dropdown -->
+    <span class="wa-filter-pill" id="members-pill" onclick="toggleDropdown('members-dropdown')">
+      Members &middot; <strong>{{ member_count }}</strong>
+      <span class="wa-avatars">
+        {% for s in senders[:3] %}
+          <span class="wa-av av-{{ loop.index0 % 8 }}">{{ s[:2]|upper }}</span>
+        {% endfor %}
+        {% if member_count > 3 %}
+          <span class="wa-av av-3">+{{ member_count - 3 }}</span>
+        {% endif %}
+      </span>
+      <span class="wa-caret">&#9662;</span>
+      <div class="wa-dropdown" id="members-dropdown" onclick="event.stopPropagation()">
+        <div class="wa-dropdown-label">MEMBERS</div>
+        {% for s in senders %}
+          <label class="wa-dropdown-item">
+            <input type="checkbox" checked value="{{ s }}">
+            <span class="wa-av av-{{ loop.index0 % 8 }}" style="width:18px;height:18px;font-size:9px;">{{ s[:2]|upper }}</span>
+            {{ s }}
+          </label>
+        {% endfor %}
+      </div>
+    </span>
+  </div>
+</div>
+
+<!-- Dashboard body -->
+<div class="wa-body">
+
+  <!-- 1. KPI row (JS-populated) -->
+  <section>
+    <div class="wa-kpi-row" id="kpi-row"></div>
+  </section>
+
+  <!-- 2. Heatmap -->
+  <section class="wa-card">
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title">Activity over time</p>
+        <p class="wa-section-sub" id="heatmap-sub">Messages per day</p>
+      </div>
+      <span class="wa-export" id="heatmap-download" style="cursor:pointer;">&darr; PNG</span>
+    </div>
+    <div class="wa-heat-wrap">
+      <canvas id="heatmap-canvas" height="140"></canvas>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+      <p class="wa-section-sub" id="heatmap-peak"></p>
+      <div class="wa-heat-legend">
+        Less
+        <span class="wa-heat-legend-cell" style="background: var(--color-background-secondary);"></span>
+        <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.25);"></span>
+        <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.5);"></span>
+        <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.75);"></span>
+        <span class="wa-heat-legend-cell" style="background: #25D366;"></span>
+        More
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 + 4: Leaderboard + Hourly activity -->
+  <div class="wa-grid-2">
+    <section class="wa-card">
+      <div class="wa-section-head">
+        <div>
+          <p class="wa-section-title">Member leaderboard</p>
+          <p class="wa-section-sub">Ranked by message count</p>
+        </div>
+      </div>
+      <div id="leader-list"></div>
+    </section>
+
+    <section class="wa-card">
+      <div class="wa-section-head">
+        <div>
+          <p class="wa-section-title">When the group is active</p>
+          <p class="wa-section-sub" id="hourly-sub">Messages by hour of day</p>
+        </div>
+      </div>
+      <div class="wa-hour-wrap" id="hour-bars"></div>
+      <div class="wa-hour-axis" id="hour-labels"></div>
+    </section>
+  </div>
+
+  <!-- 5. Word cloud (full width with tabs) -->
+  <section class="wa-card">
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title">Word cloud</p>
+        <p class="wa-section-sub">Most used words</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="wa-export" id="cloud-download" style="cursor:pointer;">&darr; PNG</span>
+        <div class="wa-cloud-toggle" id="cloud-tabs"></div>
+      </div>
+    </div>
+    <div class="wa-cloud" id="cloud">
+      <canvas id="cloud-canvas"></canvas>
+    </div>
+  </section>
+
+  <!-- 6. Top emojis per user -->
+  <section class="wa-card">
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title">Top emojis</p>
+        <p class="wa-section-sub">Top 5 per member</p>
+      </div>
+    </div>
+    <div id="emoji-list"></div>
+  </section>
+
+  <!-- 7. Media & attachments -->
+  <section>
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title" style="padding-left:2px;">Media & attachments</p>
+        <p class="wa-section-sub" style="padding-left:2px;">What gets sent that isn't text</p>
+      </div>
+    </div>
+    <div class="wa-grid-4" id="media-cards"></div>
+  </section>
+
+  <!-- 8 + 9: Conversation starters + Streaks -->
+  <div class="wa-grid-2">
+    <section class="wa-card">
+      <div class="wa-section-head">
+        <div>
+          <p class="wa-section-title">Conversation starters</p>
+          <p class="wa-section-sub">First message of the day, by member</p>
+        </div>
+      </div>
+      <div id="starter-list"></div>
+    </section>
+
+    <section>
+      <div class="wa-section-head" style="margin:0 0 8px 2px;">
+        <div>
+          <p class="wa-section-title">Streaks & silences</p>
+          <p class="wa-section-sub">The highs and the quiet stretches</p>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr; gap:10px;" id="streaks-container"></div>
+    </section>
+  </div>
+
+  <!-- 10. Reply matrix -->
+  <section class="wa-card">
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title">Who replies to whom</p>
+        <p class="wa-section-sub">% of replies sent within 2 minutes &middot; row replies to column</p>
+      </div>
+    </div>
+    <div style="overflow-x:auto;" id="reply-matrix-wrap"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+      <p class="wa-section-sub" id="reply-matrix-caption"></p>
+      <div class="wa-heat-legend">
+        Less
+        <span class="wa-heat-legend-cell" style="background: var(--color-background-secondary);"></span>
+        <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.25);"></span>
+        <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.5);"></span>
+        <span class="wa-heat-legend-cell" style="background: rgba(37,211,102,0.75);"></span>
+        <span class="wa-heat-legend-cell" style="background: #25D366;"></span>
+        More
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. Weekly heatmap -->
+  <section class="wa-card">
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title">Day of week &times; hour</p>
+        <p class="wa-section-sub" id="weekly-sub">Group heartbeat across the week</p>
+      </div>
+    </div>
+    <div class="wa-weekly-wrap">
+      <canvas id="weekly-canvas"></canvas>
+    </div>
+    <div style="margin-top:8px;" id="weekly-captions"></div>
+  </section>
+
+  <!-- 12. Linguistic fingerprint -->
+  <section class="wa-card">
+    <div class="wa-section-head">
+      <div>
+        <p class="wa-section-title">Signature words</p>
+        <p class="wa-section-sub">Words each member uses much more than everyone else &middot; log-odds ratio</p>
+      </div>
+    </div>
+    <div id="fingerprint-list"></div>
+  </section>
+
+  <!-- Footer -->
+  <div class="wa-divider" style="padding: 8px 0 4px;">END OF REPORT &middot; GENERATED LOCALLY</div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SESSION_ID = "{{ session_id }}";
+  const AVATAR_COLORS = ['av-0','av-1','av-2','av-3','av-4','av-5','av-6','av-7'];
+
+  // --- Dropdown toggle ---
+  function toggleDropdown(id) {
+    const dd = document.getElementById(id);
+    const wasOpen = dd.classList.contains('open');
+    document.querySelectorAll('.wa-dropdown').forEach(d => d.classList.remove('open'));
+    if (!wasOpen) dd.classList.add('open');
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.wa-filter-pill')) {
+      document.querySelectorAll('.wa-dropdown').forEach(d => d.classList.remove('open'));
+    }
+  });
+
+  // === FILTER STATE ===
+  function getFilterParams() {
+    const from = document.getElementById('range-from').value;
+    const to = document.getElementById('range-to').value;
+    const checkboxes = document.querySelectorAll('#members-dropdown input[type="checkbox"]');
+    const selected = Array.from(checkboxes).filter(cb => cb.checked).map(cb => cb.value);
+    const allSelected = selected.length === checkboxes.length;
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    if (!allSelected && selected.length > 0) params.set('members', selected.join(','));
+    return params.toString();
+  }
+
+  function apiUrl(endpoint) {
+    const q = getFilterParams();
+    return `/api/${SESSION_ID}/${endpoint}${q ? '?' + q : ''}`;
+  }
+
+  // Update filter pill text when filters change
+  function updateFilterLabels() {
+    const from = document.getElementById('range-from').value;
+    const to = document.getElementById('range-to').value;
+    if (from && to) {
+      const fmtMonth = (v) => {
+        const [y,m] = v.split('-');
+        const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return names[parseInt(m)-1] + ' ' + y;
+      };
+      document.querySelector('#range-pill strong').textContent = fmtMonth(from) + ' \u2013 ' + fmtMonth(to);
+    }
+    const checkboxes = document.querySelectorAll('#members-dropdown input[type="checkbox"]');
+    const selected = Array.from(checkboxes).filter(cb => cb.checked);
+    document.querySelector('#members-pill strong').textContent = selected.length;
+  }
+
+  // Wire up filter changes
+  document.getElementById('range-from').addEventListener('change', () => { updateFilterLabels(); refreshAll(); });
+  document.getElementById('range-to').addEventListener('change', () => { updateFilterLabels(); refreshAll(); });
+  document.querySelectorAll('#members-dropdown input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', () => { updateFilterLabels(); refreshAll(); });
+  });
+
+  // === HEATMAP DOWNLOAD ===
+  document.getElementById('heatmap-download').addEventListener('click', () => {
+    const srcCanvas = document.getElementById('heatmap-canvas');
+    const dpr = window.devicePixelRatio || 1;
+    const srcW = srcCanvas.width / dpr;
+    const srcH = srcCanvas.height / dpr;
+    const pad = 32, titleH = 60, footerH = 40;
+    const outW = srcW + pad * 2, outH = titleH + srcH + footerH + pad * 2;
+    const out = document.createElement('canvas');
+    out.width = outW * 2; out.height = outH * 2;
+    const ctx = out.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#0d1117';
+    ctx.beginPath(); ctx.roundRect(0, 0, outW, outH, 16); ctx.fill();
+    ctx.fillStyle = '#e6edf3';
+    ctx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('{{ group_name }} \u2014 Activity', pad, pad + 24);
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '13px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(document.querySelector('#range-pill strong').textContent, pad, pad + 46);
+    ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, pad, titleH + pad, srcW, srcH);
+    const legY = titleH + pad + srcH + 14;
+    ctx.fillStyle = '#484f58'; ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText('Less', pad, legY + 10);
+    ['#161b22','rgba(37,211,102,0.25)','rgba(37,211,102,0.5)','rgba(37,211,102,0.75)','#25D366'].forEach((c, i) => {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(pad + 30 + i * 14, legY, 10, 10, 2); ctx.fill();
+    });
+    ctx.fillStyle = '#484f58'; ctx.fillText('More', pad + 100, legY + 10);
+    ctx.fillStyle = '#8b949e'; ctx.fillText(document.getElementById('heatmap-peak').textContent, pad, legY + 28);
+    const link = document.createElement('a');
+    link.download = '{{ group_name }}_activity_heatmap.png';
+    link.href = out.toDataURL('image/png'); link.click();
+  });
+
+  // === RENDER FUNCTIONS ===
+
+  function loadKpis() {
+    fetch(apiUrl('kpis')).then(r => r.json()).then(k => {
+      const fmt = n => Number(n).toLocaleString();
+      document.getElementById('kpi-row').innerHTML = `
+        <div class="wa-kpi">
+          <p class="wa-kpi-label">Total messages</p>
+          <p class="wa-kpi-value">${fmt(k.total_messages)}</p>
+        </div>
+        <div class="wa-kpi">
+          <p class="wa-kpi-label">Active days</p>
+          <p class="wa-kpi-value">${fmt(k.active_days)}</p>
+          <p class="wa-kpi-delta">of ${fmt(k.total_span_days)} total &middot; ${k.active_pct}%</p>
+        </div>
+        <div class="wa-kpi">
+          <p class="wa-kpi-label">Most active member</p>
+          <p class="wa-kpi-value" style="display:flex;align-items:center;gap:8px;">
+            <span class="wa-leader-av av-1" style="width:24px;height:24px;font-size:10px;">${(k.top_sender||'').substring(0,2).toUpperCase()}</span>
+            ${k.top_sender}
+          </p>
+          <p class="wa-kpi-delta">${fmt(k.top_sender_count)} messages &middot; ${k.top_sender_pct}%</p>
+        </div>
+        <div class="wa-kpi">
+          <p class="wa-kpi-label">Total words</p>
+          <p class="wa-kpi-value">${fmt(k.total_words)}</p>
+          <p class="wa-kpi-delta">avg ${k.avg_words_per_msg} per message</p>
+        </div>`;
+    });
+  }
+
+  function loadHeatmap() {
+    fetch(apiUrl('heatmap')).then(r => r.json()).then(heatData => {
+      const canvas = document.getElementById('heatmap-canvas');
+      const ctx = canvas.getContext('2d');
+      const data = heatData.data;
+      if (!data.length) { document.getElementById('heatmap-sub').textContent = 'Messages per day'; return; }
+      // Update subtitle with actual date range from data
+      const firstD = new Date(data[0].date + 'T00:00:00');
+      const lastD = new Date(data[data.length - 1].date + 'T00:00:00');
+      const mn = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      document.getElementById('heatmap-sub').textContent = `Messages per day \u00b7 ${mn[firstD.getMonth()]} ${firstD.getFullYear()} \u2192 ${mn[lastD.getMonth()]} ${lastD.getFullYear()}`;
+      const dpr = window.devicePixelRatio || 1;
+      const cellSize = 8, gap = 2, step = cellSize + gap, labelW = 34, monthLabelH = 16, topPad = monthLabelH + 6;
+      const maxCount = heatData.peak_count || 1;
+      const firstDate = new Date(data[0].date + 'T00:00:00');
+      const firstDay = firstDate.getDay();
+      const totalWeeks = Math.ceil((data.length + firstDay) / 7);
+      const logicalW = labelW + totalWeeks * step, logicalH = topPad + 7 * step;
+      canvas.width = logicalW * dpr; canvas.height = logicalH * dpr;
+      canvas.style.width = logicalW + 'px'; canvas.style.height = logicalH + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const textColor = getComputedStyle(document.documentElement).getPropertyValue('--color-text-tertiary').trim();
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = textColor; ctx.textBaseline = 'middle';
+      ({1:'Mon',3:'Wed',5:'Fri'}).constructor === Object && Object.entries({1:'Mon',3:'Wed',5:'Fri'}).forEach(([d,l]) => ctx.fillText(l, 0, topPad + d * step + cellSize / 2));
+      const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      ctx.textBaseline = 'top'; let lastLabelX = -100;
+      for (let i = 0; i < data.length; i++) {
+        const dateObj = new Date(data[i].date + 'T00:00:00');
+        if (dateObj.getDate() !== 1) continue;
+        const week = Math.floor((i + firstDay) / 7), x = labelW + week * step;
+        if (x - lastLabelX < 34) continue;
+        ctx.fillStyle = textColor;
+        ctx.fillText(monthNames[dateObj.getMonth()] + (dateObj.getMonth() === 0 ? " '" + String(dateObj.getFullYear()).slice(2) : ''), x, 0);
+        lastLabelX = x;
+      }
+      const stops = [getComputedStyle(document.documentElement).getPropertyValue('--color-background-secondary').trim(),
+        'rgba(37,211,102,0.25)','rgba(37,211,102,0.5)','rgba(37,211,102,0.75)','#25D366'];
+      for (let i = 0; i < data.length; i++) {
+        const dayOffset = i + firstDay, week = Math.floor(dayOffset / 7), dow = dayOffset % 7;
+        const x = labelW + week * step, y = topPad + dow * step, v = data[i].count / maxCount;
+        let ci = 0; if (v > 0.05) ci = 1; if (v > 0.25) ci = 2; if (v > 0.50) ci = 3; if (v > 0.75) ci = 4;
+        if (data[i].count === 0) ci = 0;
+        ctx.fillStyle = stops[ci]; ctx.beginPath(); ctx.roundRect(x, y, cellSize, cellSize, 1.5); ctx.fill();
+      }
+      if (heatData.peak_date) {
+        const pd = new Date(heatData.peak_date + 'T00:00:00');
+        document.getElementById('heatmap-peak').innerHTML = `Peak: <strong style="color:var(--color-text-primary);font-weight:500;">${pd.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</strong> &middot; ${heatData.peak_count.toLocaleString()} messages`;
+      }
+    });
+  }
+
+  function sparkPath(vals) {
+    if (!vals.length) return '';
+    const w = 88, h = 20, pad = 1, max = Math.max(...vals), min = Math.min(...vals), range = Math.max(1, max - min);
+    return vals.map((v, i) => {
+      const x = pad + (i / Math.max(vals.length - 1, 1)) * (w - 2 * pad);
+      const y = h - pad - ((v - min) / range) * (h - 2 * pad);
+      return (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }).join(' ');
+  }
+
+  function loadLeaderboard() {
+    fetch(apiUrl('leaderboard')).then(r => r.json()).then(leaders => {
+      document.getElementById('leader-list').innerHTML = leaders.map(d => `
+        <div class="wa-leader-row">
+          <span class="wa-leader-rank">${d.rank}</span>
+          <span class="wa-leader-av ${AVATAR_COLORS[(d.rank-1)%8]}">${d.initials}</span>
+          <div><div class="wa-leader-name">${d.name}</div><div class="wa-leader-meta">peak: ${d.peak_month}</div></div>
+          <svg class="wa-spark" viewBox="0 0 90 22"><path d="${sparkPath(d.sparkline)}" fill="none" stroke="#25D366" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+          <span class="wa-leader-count">${d.count.toLocaleString()}</span>
+        </div>`).join('');
+    });
+  }
+
+  function loadHourly() {
+    fetch(apiUrl('hourly')).then(r => r.json()).then(hourly => {
+      const el = document.getElementById('hour-bars'), vals = hourly.data, max = Math.max(...vals), pk = hourly.peak_hour;
+      const h = pk % 12 || 12, ampm = pk < 12 ? 'AM' : 'PM';
+      document.getElementById('hourly-sub').textContent = `Messages by hour of day \u00b7 peak at ${h} ${ampm}`;
+      el.innerHTML = vals.map((v, i) => {
+        const pct = max > 0 ? (v / max) * 100 : 0, hr = i % 12 || 12, sfx = i < 12 ? 'am' : 'pm';
+        return `<div class="wa-hour-bar ${i === pk ? 'peak' : ''}" style="height:${pct}%;" title="${hr}${sfx} \u00b7 ${v.toLocaleString()} msgs"></div>`;
+      }).join('');
+      document.getElementById('hour-labels').innerHTML = vals.map((_, i) => {
+        const hr = i % 12 || 12, sfx = i < 12 ? 'am' : 'pm';
+        return `<span style="flex:1;text-align:center;">${i % 3 === 0 ? hr + sfx : ''}</span>`;
+      }).join('');
+    });
+  }
+
+  // Word cloud renderer with rotation
+  function renderCloud(words) {
+    const container = document.getElementById('cloud');
+    const canvas = document.getElementById('cloud-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!words || !words.length) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const W = container.clientWidth || 400, H = 260;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Draw label in top-left corner with top word
+    const label = activeCloudTab === 'all' ? 'All members' : activeCloudTab;
+    const topWord = words[0] ? words[0].text : '';
+    ctx.font = '500 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillStyle = 'rgba(37,211,102,0.6)';
+    ctx.fillText(label + (topWord ? ' \u2014 #1: ' + topWord : ''), 12, 20);
+
+    const colors = ['#25D366','#e6edf3','#8b949e','#25D366','#e6edf3','#8b949e'];
+    const placed = []; // bounding boxes in axis-aligned form
+
+    function collides(bx, by, bw, bh) {
+      for (const p of placed) {
+        if (bx < p.x + p.w && bx + bw > p.x && by < p.y + p.h && by + bh > p.y) return true;
+      }
+      return false;
+    }
+
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], fs = w.size, wt = fs > 30 ? 600 : (fs > 20 ? 500 : 400);
+      // ~30% of words rotated vertically (not the biggest ones)
+      const rotate = i > 2 && (i % 4 === 1);
+      ctx.save();
+      ctx.font = `${wt} ${fs}px -apple-system, BlinkMacSystemFont, sans-serif`;
+      const tw = ctx.measureText(w.text).width, th = fs * 1.2;
+      // For rotated words, bounding box swaps width/height
+      const boxW = rotate ? th : tw;
+      const boxH = rotate ? tw : th;
+
+      let px, py, found = false;
+      for (let r = 0; r < 400; r++) {
+        const a = r * 0.25, rad = r * 0.7;
+        px = W / 2 - boxW / 2 + Math.cos(a) * rad;
+        py = H / 2 - boxH / 2 + Math.sin(a) * rad * 0.55;
+        if (px >= 8 && py >= 28 && px + boxW <= W - 8 && py + boxH <= H - 8 && !collides(px, py, boxW, boxH)) {
+          found = true; break;
+        }
+      }
+      if (!found) { ctx.restore(); continue; }
+
+      placed.push({ x: px, y: py, w: boxW, h: boxH });
+      ctx.fillStyle = colors[i % colors.length];
+      if (rotate) {
+        ctx.translate(px + boxW / 2, py + boxH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(w.text, -tw / 2, th * 0.35);
+      } else {
+        ctx.fillText(w.text, px, py + th * 0.78);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Cloud download
+  document.getElementById('cloud-download').addEventListener('click', () => {
+    const srcCanvas = document.getElementById('cloud-canvas');
+    const dpr = window.devicePixelRatio || 1;
+    const srcW = srcCanvas.width / dpr, srcH = srcCanvas.height / dpr;
+    const pad = 28, titleH = 50;
+    const outW = srcW + pad * 2, outH = srcH + titleH + pad * 2;
+    const out = document.createElement('canvas');
+    out.width = outW * 2; out.height = outH * 2;
+    const ctx = out.getContext('2d');
+    ctx.scale(2, 2);
+    ctx.fillStyle = '#0d1117';
+    ctx.beginPath(); ctx.roundRect(0, 0, outW, outH, 16); ctx.fill();
+    ctx.fillStyle = '#e6edf3';
+    ctx.font = '600 16px -apple-system, BlinkMacSystemFont, sans-serif';
+    const label = activeCloudTab === 'all' ? '{{ group_name }}' : activeCloudTab;
+    ctx.fillText(label + ' \u2014 Word Cloud', pad, pad + 20);
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.fillText(document.querySelector('#range-pill strong').textContent, pad, pad + 38);
+    ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, pad, titleH + pad, srcW, srcH);
+    const link = document.createElement('a');
+    link.download = label.replace(/\s+/g, '_') + '_wordcloud.png';
+    link.href = out.toDataURL('image/png'); link.click();
+  });
+
+  let cloudData = null, activeCloudTab = 'all';
+  function loadWordCloud() {
+    fetch(apiUrl('wordcloud')).then(r => r.json()).then(data => {
+      cloudData = data;
+      const tabsEl = document.getElementById('cloud-tabs');
+      const keys = Object.keys(data);
+      tabsEl.innerHTML = keys.map(k => `<span class="wa-chip ${k === activeCloudTab ? 'on' : ''}" data-cloud-key="${k}">${k === 'all' ? 'All' : k}</span>`).join('');
+      tabsEl.onclick = (e) => {
+        const chip = e.target.closest('[data-cloud-key]');
+        if (!chip) return;
+        activeCloudTab = chip.dataset.cloudKey;
+        tabsEl.querySelectorAll('.wa-chip').forEach(c => c.classList.remove('on'));
+        chip.classList.add('on');
+        renderCloud(cloudData[activeCloudTab]);
+      };
+      if (!data[activeCloudTab]) activeCloudTab = 'all';
+      renderCloud(data[activeCloudTab]);
+    });
+  }
+
+  function loadEmojis() {
+    fetch(apiUrl('emojis')).then(r => r.json()).then(users => {
+      const el = document.getElementById('emoji-list');
+      if (!users.length) { el.innerHTML = '<p style="padding:12px;color:var(--color-text-tertiary);font-size:13px;">No emojis found</p>'; return; }
+      el.innerHTML = users.map((u, ui) => `
+        <div style="display:flex;align-items:center;gap:12px;padding:8px 4px;border-bottom:0.5px solid var(--color-border-tertiary);">
+          <span class="wa-leader-av ${AVATAR_COLORS[ui%8]}" style="width:28px;height:28px;font-size:11px;flex-shrink:0;">${u.initials}</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:500;">${u.name}</div>
+            <div style="display:flex;gap:10px;margin-top:4px;">
+              ${u.emojis.map(e => `<span title="${e.count.toLocaleString()}" style="font-size:18px;cursor:default;">${e.emoji}<span style="font-size:10px;color:var(--color-text-tertiary);margin-left:2px;">${e.count.toLocaleString()}</span></span>`).join('')}
+            </div>
+          </div>
+        </div>`).join('');
+      if (el.lastElementChild) el.lastElementChild.style.borderBottom = 'none';
+    });
+  }
+
+  function loadMedia() {
+    fetch(apiUrl('media')).then(r => r.json()).then(m => {
+      document.getElementById('media-cards').innerHTML = `
+        <div class="wa-media-card">
+          <div class="wa-media-icon" style="background:rgba(55,138,221,0.15);color:#0c447c;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></div>
+          <p class="wa-media-label">Images</p><p class="wa-media-val">${m.images.toLocaleString()}</p>
+          <p class="wa-media-sub">${m.top_image_sender ? m.top_image_sender+' shared '+m.top_image_pct+'%' : ''}</p>
+        </div>
+        <div class="wa-media-card">
+          <div class="wa-media-icon" style="background:rgba(127,119,221,0.15);color:#3c3489;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
+          <p class="wa-media-label">Videos</p><p class="wa-media-val">${m.videos.toLocaleString()}</p>
+          <p class="wa-media-sub">${m.stickers ? m.stickers.toLocaleString()+' stickers, '+m.gifs.toLocaleString()+' GIFs' : ''}</p>
+        </div>
+        <div class="wa-media-card">
+          <div class="wa-media-icon" style="background:rgba(29,158,117,0.15);color:#0f6e56;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></div>
+          <p class="wa-media-label">Voice notes</p><p class="wa-media-val">${m.audio.toLocaleString()}</p>
+        </div>
+        <div class="wa-media-card">
+          <div class="wa-media-icon" style="background:rgba(136,135,128,0.18);color:#2c2c2a;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></div>
+          <p class="wa-media-label">Deleted messages</p><p class="wa-media-val">${m.deleted.toLocaleString()}</p>
+          <p class="wa-media-sub">${m.top_deleter ? 'top deleter: '+m.top_deleter : ''}</p>
+        </div>`;
+    });
+  }
+
+  function loadStarters() {
+    fetch(apiUrl('starters')).then(r => r.json()).then(starters => {
+      const el = document.getElementById('starter-list');
+      if (!starters.length) { el.innerHTML = ''; return; }
+      el.innerHTML = starters.map((d, i) => `
+        <div class="wa-starter-row">
+          <div class="wa-starter-left">
+            <span class="wa-leader-av ${AVATAR_COLORS[i%8]}" style="width:24px;height:24px;font-size:10px;">${d.initials}</span>
+            <span>${d.name}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="wa-bar-track"><div class="wa-bar-fill" style="width:${d.pct}%;"></div></div>
+            <span class="wa-leader-count" style="min-width:36px;">${d.count}</span>
+          </div>
+        </div>`).join('');
+    });
+  }
+
+  function loadStreaks() {
+    fetch(apiUrl('streaks')).then(r => r.json()).then(streaks => {
+      const el = document.getElementById('streaks-container');
+      if (!streaks.longest_streak) { el.innerHTML = ''; return; }
+      const fmtDate = iso => new Date(iso+'T00:00:00').toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'});
+      const s = streaks.longest_streak, g = streaks.longest_silence;
+      el.innerHTML = `
+        <div class="wa-streak-card" style="background:rgba(37,211,102,0.1);border:0.5px solid rgba(37,211,102,0.3);">
+          <p class="wa-streak-label" style="color:#0f6e56;">LONGEST ACTIVE STREAK</p>
+          <p class="wa-streak-val">${s.days} days</p>
+          <p class="wa-streak-range">${fmtDate(s.start)} \u2013 ${fmtDate(s.end)} \u00b7 ${s.messages.toLocaleString()} messages</p>
+          <div class="wa-streak-mini">${Array.from({length:20},()=>'<span class="on"></span>').join('')}</div>
+        </div>
+        <div class="wa-streak-card">
+          <p class="wa-streak-label">LONGEST SILENCE</p>
+          <p class="wa-streak-val">${g.days} days</p>
+          <p class="wa-streak-range">${fmtDate(g.start)} \u2013 ${fmtDate(g.end)}</p>
+          <div class="wa-streak-mini">${'<span class="on"></span><span class="on"></span>'+Array.from({length:16},()=>'<span></span>').join('')+'<span class="on"></span><span class="on"></span>'}</div>
+        </div>`;
+    });
+  }
+
+  // === REFRESH ALL ===
+  // --- Reply matrix ---
+  function loadReplyMatrix() {
+    fetch(apiUrl('reply_matrix')).then(r => r.json()).then(data => {
+      const el = document.getElementById('reply-matrix-wrap');
+      const cap = document.getElementById('reply-matrix-caption');
+      if (!data.senders || data.senders.length < 2) { el.innerHTML = '<p style="padding:12px;color:var(--color-text-tertiary);font-size:13px;">Not enough members</p>'; return; }
+
+      const n = data.senders.length;
+      const cols = n + 1; // +1 for row labels
+      const maxPct = Math.max(...data.matrix.flat().filter((_, i) => true));
+
+      function cellColor(pct) {
+        if (pct === 0) return 'var(--color-background-secondary)';
+        const t = pct / Math.max(maxPct, 1);
+        if (t < 0.25) return 'rgba(37,211,102,0.15)';
+        if (t < 0.5) return 'rgba(37,211,102,0.3)';
+        if (t < 0.75) return 'rgba(37,211,102,0.5)';
+        return 'rgba(37,211,102,0.75)';
+      }
+
+      let html = `<div class="wa-matrix" style="grid-template-columns: 120px repeat(${n}, 1fr);">`;
+      // Corner + column headers
+      html += `<div class="wa-matrix-corner"><span class="wa-matrix-axis-label">replying to &rarr;</span></div>`;
+      for (const s of data.senders) {
+        html += `<div class="wa-matrix-col-label">${s.split(' ')[0]}</div>`;
+      }
+      // Rows
+      for (let i = 0; i < n; i++) {
+        html += `<div class="wa-matrix-label">${data.senders[i].split(' ')[0]}</div>`;
+        for (let j = 0; j < n; j++) {
+          if (i === j) {
+            html += `<div class="wa-matrix-cell wa-matrix-diag">&mdash;</div>`;
+          } else {
+            const pct = data.matrix[i][j];
+            html += `<div class="wa-matrix-cell" style="background:${cellColor(pct)};">${pct}%</div>`;
+          }
+        }
+      }
+      html += '</div>';
+      // Axis label
+      html = `<div style="display:flex;align-items:stretch;gap:4px;">
+        <div style="display:flex;align-items:center;writing-mode:vertical-lr;transform:rotate(180deg);padding:0 4px;">
+          <span class="wa-matrix-axis-label">&darr; replier</span>
+        </div>${html}</div>`;
+      el.innerHTML = html;
+
+      // Caption
+      if (data.tightest && data.weakest) {
+        cap.innerHTML = `<strong>${data.tightest.from_name}</strong> &rarr; <strong>${data.tightest.to_name}</strong> is the tightest pair (${data.tightest.pct}%). <strong>${data.weakest.from_name}</strong> &rarr; <strong>${data.weakest.to_name}</strong> is the weakest link (${data.weakest.pct}%).`;
+      }
+    });
+  }
+
+  // --- Weekly heatmap ---
+  function loadWeeklyHeatmap() {
+    fetch(apiUrl('weekly_heatmap')).then(r => r.json()).then(data => {
+      const canvas = document.getElementById('weekly-canvas');
+      const ctx = canvas.getContext('2d');
+      const matrix = data.matrix;
+      if (!matrix || !matrix.length) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const cellW = 28, cellH = 22, gap = 2;
+      const labelW = 36, topH = 18;
+      const W = labelW + 24 * (cellW + gap);
+      const H = topH + 7 * (cellH + gap);
+
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const textColor = getComputedStyle(document.documentElement).getPropertyValue('--color-text-tertiary').trim();
+      const maxVal = Math.max(...matrix.flat());
+      const stops = [
+        getComputedStyle(document.documentElement).getPropertyValue('--color-background-secondary').trim(),
+        'rgba(37,211,102,0.2)', 'rgba(37,211,102,0.4)', 'rgba(37,211,102,0.6)', '#25D366'
+      ];
+      const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+      // Hour labels
+      ctx.font = '9px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillStyle = textColor; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+      for (let h = 0; h < 24; h++) {
+        if (h % 3 === 0) {
+          const hr = h % 12 || 12;
+          const sfx = h < 12 ? 'a' : 'p';
+          ctx.fillText(hr + sfx, labelW + h * (cellW + gap) + cellW / 2, 2);
+        }
+      }
+
+      // Day labels + cells
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+      for (let d = 0; d < 7; d++) {
+        const y = topH + d * (cellH + gap);
+        ctx.fillStyle = textColor;
+        ctx.fillText(days[d], labelW - 6, y + cellH / 2);
+        for (let h = 0; h < 24; h++) {
+          const x = labelW + h * (cellW + gap);
+          const v = matrix[d][h] / (maxVal || 1);
+          let ci = 0;
+          if (v > 0.05) ci = 1; if (v > 0.25) ci = 2; if (v > 0.5) ci = 3; if (v > 0.75) ci = 4;
+          if (matrix[d][h] === 0) ci = 0;
+          ctx.fillStyle = stops[ci];
+          ctx.beginPath(); ctx.roundRect(x, y, cellW, cellH, 3); ctx.fill();
+        }
+      }
+
+      // Subtitle with peak
+      if (data.peak) {
+        const dayName = days[data.peak.day];
+        const h = data.peak.hour, hr = h % 12 || 12, ap = h < 12 ? 'AM' : 'PM';
+        document.getElementById('weekly-sub').textContent = `Group heartbeat across the week \u00b7 hottest cell: ${dayName} ${hr}\u2013${(h+1)%12||12} ${ap}`;
+      }
+
+      // Captions
+      const capEl = document.getElementById('weekly-captions');
+      if (data.captions && data.captions.length) {
+        capEl.innerHTML = data.captions.map(c => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px;font-size:12px;color:var(--color-text-tertiary);"><span style="width:8px;height:8px;border-radius:2px;background:#25D366;"></span> ${c}</span>`).join('');
+      }
+    });
+  }
+
+  // --- Linguistic fingerprint ---
+  function loadFingerprint() {
+    fetch(apiUrl('fingerprint')).then(r => r.json()).then(members => {
+      const el = document.getElementById('fingerprint-list');
+      if (!members || !members.length) { el.innerHTML = '<p style="padding:12px;color:var(--color-text-tertiary);font-size:13px;">Not enough data</p>'; return; }
+      el.innerHTML = members.map((m, i) => `
+        <div class="wa-fp-row">
+          <span class="wa-leader-av ${AVATAR_COLORS[i%8]}" style="width:28px;height:28px;font-size:11px;flex-shrink:0;">${m.initials}</span>
+          <div class="wa-fp-info">
+            <div class="wa-fp-name">${m.name}</div>
+          </div>
+          <div class="wa-fp-pills">
+            ${m.words.map(w => `<span class="wa-fp-pill">${w.word} <span class="ratio">${w.ratio}&times;</span></span>`).join('')}
+          </div>
+        </div>`).join('');
+    });
+  }
+
+  function refreshAll() {
+    loadKpis();
+    loadHeatmap();
+    loadLeaderboard();
+    loadHourly();
+    loadWordCloud();
+    loadEmojis();
+    loadMedia();
+    loadStarters();
+    loadStreaks();
+    loadReplyMatrix();
+    loadWeeklyHeatmap();
+    loadFingerprint();
+  }
+
+  // Initial load
+  refreshAll();
+
+  // === FULL PAGE DOWNLOAD ===
+  document.getElementById('download-page').addEventListener('click', () => {
+    const btn = document.getElementById('download-page');
+    btn.textContent = 'Rendering...';
+    btn.style.pointerEvents = 'none';
+
+    // Target the .wa-frame (the dashboard card) for a clean capture
+    const target = document.querySelector('.wa-frame');
+
+    // Temporarily hide the topbar nav buttons and dropdowns for a clean screenshot
+    const nav = document.querySelector('.wa-topbar .wa-nav');
+    const dropdowns = document.querySelectorAll('.wa-dropdown');
+    nav.style.display = 'none';
+    dropdowns.forEach(d => d.classList.remove('open'));
+
+    html2canvas(target, {
+      backgroundColor: '#0d1117',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      // Ensure canvases (heatmap, word cloud) are captured
+      onclone: (doc) => {
+        doc.querySelector('.wa-topbar .wa-nav').style.display = 'none';
+      }
+    }).then(canvas => {
+      nav.style.display = '';
+      btn.textContent = '\u2193 Download PNG';
+      btn.style.pointerEvents = '';
+
+      const link = document.createElement('a');
+      link.download = '{{ group_name }}_insights.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }).catch(() => {
+      nav.style.display = '';
+      btn.textContent = '\u2193 Download PNG';
+      btn.style.pointerEvents = '';
+    });
+  });
+</script>
+{% endblock %}

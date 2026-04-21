@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="wa-landing">
+  <p class="wa-eyebrow">A weekend project &middot; open source</p>
+  <h1 class="wa-title">See what your group chat <span class="wa-wave">really</span> looks like</h1>
+  <p class="wa-sub">Drop in an exported WhatsApp chat and get a breakdown of who talks, when, about what, and which emojis are doing the most work.</p>
+
+  <form id="upload-form" action="{{ url_for('upload') }}" method="POST" enctype="multipart/form-data">
+    <div class="wa-drop" id="drop-zone">
+      <div class="wa-drop-icon">&uarr;</div>
+      <p class="wa-drop-title">Drop your <code style="font-family: var(--font-mono); font-size: 12px;">_chat.txt</code> here</p>
+      <p class="wa-drop-hint">or click to browse &middot; up to 50 MB</p>
+      <button type="button" class="wa-btn-primary" id="browse-btn">Choose file</button>
+      <input type="file" name="chatfile" id="file-input" accept=".txt,.zip" hidden>
+      <p class="wa-drop-hint" id="file-name" style="color: #25D366; display: none;"></p>
+    </div>
+  </form>
+
+  <div class="wa-privacy">
+    <span class="wa-privacy-dot"></span>
+    Everything is processed in your server session. Your chat is never stored permanently.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+  const browseBtn = document.getElementById('browse-btn');
+  const form = document.getElementById('upload-form');
+  const fileNameEl = document.getElementById('file-name');
+
+  browseBtn.addEventListener('click', () => fileInput.click());
+  dropZone.addEventListener('click', (e) => {
+    if (e.target === dropZone || e.target.classList.contains('wa-drop-title') || e.target.classList.contains('wa-drop-hint'))
+      fileInput.click();
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) {
+      fileNameEl.textContent = fileInput.files[0].name;
+      fileNameEl.style.display = 'block';
+      form.submit();
+    }
+  });
+
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+      fileInput.files = e.dataTransfer.files;
+      fileNameEl.textContent = e.dataTransfer.files[0].name;
+      fileNameEl.style.display = 'block';
+      form.submit();
+    }
+  });
+</script>
+{% endblock %}
